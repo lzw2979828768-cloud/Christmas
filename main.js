@@ -64,7 +64,9 @@ let mobile,
   targetZoom = 1,
   yaw = 0,
   tilt = 0
+let frozenPhoto = -1
 function resize() {
+  frozenPhoto = -1
   const w = innerWidth,
     h = innerHeight
   mobile = w / h <= 1.2
@@ -212,6 +214,14 @@ const tip = new T.Vector3()
 function frame(now) {
   const delta = album.paused ? 0 : Math.min(0.25, (now - last) * 0.001)
   last = now
+  // The modal already pauses scene time. Redraw the frozen WebGL frame
+  // only when a different print is hidden or the viewport changes.
+  const selected = album.selected
+  if (selected >= 0 && selected === frozenPhoto) {
+    requestAnimationFrame(frame)
+    return
+  }
+  frozenPhoto = selected
   elapsed += delta
   age += delta
   if (rideTime() > 1.45 && rideTime() < photos.rideEnd && (rideHold > 0 || pointers.size)) {
@@ -244,7 +254,7 @@ function frame(now) {
   tree.localToWorld(tip.set(0, 4.48, 0)).project(camera)
   drawGreeting(tip, (1 - smooth(zoom, 1, 1.21)) * (1 - smooth(wish, 0, 0.25)))
   $('section div').style.opacity = age > 10.1 ? 1 : 0
-  photos.update(w, album.selected)
+  photos.update(w, selected)
   renderer.render(scene, camera)
   requestAnimationFrame(frame)
 }

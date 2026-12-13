@@ -185,6 +185,16 @@ dialog button:disabled {
     0 0 42px #ffce7824;
   transform-origin: center;
 }
+#viewer[open] #picture,
+#viewer[open] .photo-crop,
+#viewer[open] #picture img {
+  will-change: transform;
+}
+.photo-crop {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
 #picture img {
   width: 100%;
   height: 100%;
@@ -331,9 +341,6 @@ dialog button:disabled {
   }
 }
 
-#viewer.returning #picture img {
-  object-fit: cover;
-}
 #viewer.returning .paging,
 #viewer.returning .dismiss,
 #viewer.returning .glints {
@@ -342,9 +349,6 @@ dialog button:disabled {
   pointer-events: none;
 }
 #viewer.returning::backdrop {
-  background: transparent;
-  backdrop-filter: blur(0);
-  transition:
-    background 0.72s ease,
-    backdrop-filter 0.72s ease;
+  opacity: 0;
+  transition: opacity 0.72s ease;
 }

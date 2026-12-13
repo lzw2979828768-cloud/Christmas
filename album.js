@@ -349,9 +349,14 @@ export function createAlbum({ apply, locate, select, reduced }) {
     const side = target.vertical
     const pad = parseFloat(getComputedStyle(picture).paddingLeft)
     const foot = parseFloat(getComputedStyle(picture).paddingBottom)
-    const frames = []
-    // Follow a shallow arc. Crop back to the square preview while easing
-    // both local axes into the projected orientation, including tilt.
+    const crop = image.parentElement
+    const innerW = width - 2 * pad
+    const innerH = height - pad - foot
+    const frames = [],
+      cropFrames = [],
+      imageFrames = []
+    // Fixed layout: project the paper, clip its aperture, then compensate
+    // the image scale so portrait and landscape photos crop without stretching.
     for (let k = 0; k <= 36; k++) {
       const t = k / 36
       const s = t * t * (3 - 2 * t),
@@ -363,21 +368,30 @@ export function createAlbum({ apply, locate, select, reduced }) {
         b = mix(start.b, frame.y / endWidth)
       const c = mix(start.c, side.x / endHeight),
         d = mix(start.d, side.y / endHeight)
-      frames.push({
-        transform: 'matrix(' + [a, b, c, d, x, y].join(',') + ')',
-        width: mix(width, endWidth) + 'px',
-        height: mix(height, endHeight) + 'px',
-        padding: mix(pad, (endWidth * 12) / 320) + 'px',
-        paddingBottom: mix(foot, (endWidth * 50) / 320) + 'px',
-        opacity: 1,
-      })
+      const w = mix(width, endWidth),
+        h = mix(height, endHeight)
+      const margin = mix(pad, (endWidth * 12) / 320)
+      const bottom = mix(foot, (endWidth * 50) / 320)
+      const sx = w / width,
+        sy = h / height
+      const cx = (w - 2 * margin) / innerW
+      const cy = (h - margin - bottom) / innerH
+      const cover = Math.max(cx, cy)
+      const offset = ((margin - bottom) / sy - (pad - foot)) / 2
+      frames.push({ transform: 'matrix(' + [a * sx, b * sx, c * sy, d * sy, x, y].join(',') + ')' })
+      cropFrames.push({ transform: `translateY(${offset}px) scale(${cx / sx},${cy / sy})` })
+      imageFrames.push({ transform: `scale(${cover / cx},${cover / cy})` })
     }
     viewer.classList.add('returning')
-    const duration = reduced ? 1 : 820
-    const flight = picture.animate(frames, { duration, fill: 'forwards' })
+    const options = { duration: reduced ? 1 : 820, fill: 'forwards' }
+    const flight = picture.animate(frames, options)
+    const clip = crop.animate(cropFrames, options)
+    const content = image.animate(imageFrames, options)
     flight.onfinish = () => {
       viewer.close()
       flight.cancel()
+      clip.cancel()
+      content.cancel()
       viewer.classList.remove('returning')
       image.removeAttribute('src')
       closing = false
