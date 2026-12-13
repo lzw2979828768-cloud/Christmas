@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Noël · 极光圣诞夜</title>
+  </head>
+  <body>
+    <canvas id="sky"></canvas><canvas id="aurora"></canvas
+    ><canvas id="scene" aria-label="可转动的粒子圣诞树"></canvas>
+    <aside>
+      <strong>noel.js</strong>
+      <pre></pre>
+    </aside>
+    <section>
+      <h1>Merry Christmas</h1>
+      <div>✧　 愿所有美好，如期而至　 ✧</div>
+    </section>
+    <nav>
+      <button id="music" aria-pressed="false">
+        <svg viewBox="0 0 24 24">
+          <path d="M9 17V6l11-3v12M9 9l11-3" />
+          <ellipse cx="6" cy="18" rx="3" ry="2.5" />
+          <ellipse cx="17" cy="16" rx="3" ry="2.5" /></svg
+        ><span>开启音乐</span>
+      </button>
+      <button id="replay">
+        <svg viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 1 7M4 4v6h6" /></svg>重播动画
+      </button>
+    </nav>
+    <footer>拖动旋转　·　<span>滚轮</span>缩放　·　点击星星许愿</footer>
+    <p hidden>请使用启用硬件加速且支持 WebGL 2 的浏览器打开。</p>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
