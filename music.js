@@ -1,4 +1,4 @@
-// The supplied recording stays local and is inlined into the offline build.
+// Inline the recording for both hosted and offline builds.
 const tracks = import.meta.glob('./Merry Christmas Mr. Lawrence.mp3', {
   eager: true,
   query: '?inline',
