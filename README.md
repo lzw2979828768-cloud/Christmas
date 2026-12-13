@@ -16,6 +16,7 @@
 - index.html 和 style.css 控制祝福语、布局与字体。
 - tree.js 生成粒子坐标并用着色器控制聚合、发光和变形。
 - main.js 负责镜头、交互、雪花和时间轴。
+- gait.js 控制驯鹿的四条腿。运行 `node --test gait.test.js` 可检查步态循环、关节连接和蹄间距。
 - sky.js 绘制天空、极光和山脉。music.js 控制录音播放。
 - greeting.js 只在启动时采样手写体，用 WebGL 一次绘制整组文字粒子。passenger.js 从 frog.webp 的透明边界逐行提取奶蛙轮廓，沿宽度估算厚度。腹部使用连续曲面，眼睛、嘴、双臂和手指单独建模。sleigh.js 为奶蛙、驯鹿、缰绳和雪橇采样三维坐标和法线。
 

@@ -1,3 +1,4 @@
+import { legs, updateGait } from './gait'
 import './style.css'
 import * as T from 'three'
 import { paintSky } from './sky'
@@ -40,6 +41,7 @@ const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(38, 1, 0.1, 80)
 camera.position.z = 16
 const uniforms = {
+  bones: { value: Array.from({ length: 3 * legs.length }, () => new T.Vector4()) },
   rideZoom: { value: 1 },
   flight: { value: 0 },
   yaw: { value: 0 },
@@ -200,6 +202,7 @@ function frame(now) {
   const solid = wish > 0.75
   tree.material.depthWrite = solid
   tree.material.blending = solid ? T.NormalBlending : T.AdditiveBlending
+  if (wish > 0) updateGait(elapsed, uniforms.bones.value)
   uniforms.rideZoom.value = Math.max(1, zoom)
   uniforms.flight.value = (0.5 - smooth(w, 1, 10)) * (mobile ? 0.64 : 2.45)
   uniforms.yaw.value = tree.rotation.y

@@ -77,6 +77,25 @@ export async function passenger({ part, oval, tube }) {
     oval(0x111915, at(1.176, 2.122, 0.386), [0.091, 0.096, 0.085], 0, 3)
     oval(0xfffee7, at(1.116, 2.168, 0.432), [0.017, 0.017, 0.017], 0, 3)
 
+    // Seated knees just above the front lip, with short webbed feet below.
+    oval(0xffb72f, at(0.48, -0.59, 0.426), [0.386, 0.208, 0.193], -0.21, 1.35)
+    tube(
+      0xffb72f,
+      0.129,
+      [at(0.405, -0.59, 0.426), at(0.183, -0.6, 0.436), at(0.106, -0.8, 0.44)],
+      1.4,
+    )
+    oval(0xbd771e, at(0.044, -0.823, 0.44), [0.196, 0.088, 0.148], 0.13, 1.6)
+    for (const toe of [-1, 0, 1]) {
+      oval(
+        0x94531a,
+        at(-0.099 - 0.022 * (1 - Math.abs(toe)), -0.846, 0.44 + 0.094 * toe),
+        [0.092, 0.059, 0.058],
+        0.14,
+        2,
+      )
+    }
+
     // One shoulder, forearm, palm and four digits per side.
     tube(
       0xffbf38,

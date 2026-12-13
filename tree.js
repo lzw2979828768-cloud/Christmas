@@ -1,3 +1,4 @@
+import { period } from './gait'
 import { sleigh } from './sleigh'
 import * as T from 'three'
 
@@ -161,6 +162,7 @@ export async function makeTree(uniforms) {
       attribute vec4 surface;
       varying vec3 color;
       varying float kind;
+      uniform vec4 bones[12];
       uniform float time,age,ratio,wish,yaw,flight,rideZoom;
       void main(){
         float seed=data.y, a=seed*6.283185, f=(5.-position.y)*.1;
@@ -199,18 +201,20 @@ export async function makeTree(uniforms) {
         float size=data.x*(1.+.42*flash);
         if(wish>0.){
           vec3 target=ride;
-          float phase=time*5.6;
+          float phase=time*${(2 * Math.PI) / period};
           float joint=surface.w;
-          if(joint!=0. && joint!=4.){
-            float stride=sin(phase+sign(joint)*1.57+abs(joint)*1.7);
-            float weight=smoothstep(.14,1.12,-ride.y);
-            target.x+=stride*.34*weight;
-            target.y+=.18*cos(phase+joint)*weight;
+          vec3 localNormal=surface.xyz;
+          if(joint>=5.){
+            vec4 bone=bones[int(joint)-5];
+            mat2 turn=mat2(bone.z,bone.w,-bone.w,bone.z);
+            target.xy=bone.xy+turn*ride.xy;
+            localNormal.xy=turn*localNormal.xy;
           }
-          target.y+=.09*sin(phase+ride.x*.42)-.105*ride.x;
-          target.x+=flight;
-          target.y-=.13*flight;
-          vec3 normal=normalize(normalMatrix*surface.xyz);
+          // Rigid pitch and lift preserve leg lengths and keep reins attached.
+          mat2 pitch=mat2(.99452,-.10453,.10453,.99452);
+          target.xy=pitch*target.xy+vec2(flight,.082*cos(phase)-.13*flight);
+          localNormal.xy=pitch*localNormal.xy;
+          vec3 normal=normalize(normalMatrix*localNormal);
           float diffuse=max(0.,dot(normal,vec3(-.36,.73,.58)));
           float rim=pow(1.-abs(normal.z),3.);
           vec3 lit=paint*(.59+.47*diffuse+.24*flash)+vec3(.38,.24,.10)*rim;

@@ -1,3 +1,4 @@
+import { legs } from './gait'
 import { passenger } from './passenger'
 import * as T from 'three'
 
@@ -170,18 +171,36 @@ export async function sleigh(count) {
       [-2.51, 2.23, 0.73],
       [-2.41, 2.42, 0.77],
     ])
-    for (const front of [true, false]) {
-      joint = front ? s : 2 * s
-      const x = front ? -2.59 : -1.54,
-        z = 0.25 * s,
-        side = front ? -1 : 1
-      const knee = [x + side * 0.42, -0.59, z],
-        hoof = [x + side * (0.74 + 0.22 * s), -0.96 + 0.23 * s, z]
-      oval(fur, [x, -0.133, z], [0.24, 0.35, 0.207], side * 0.38)
-      tube(fur, 0.107, [[x, -0.16, z], knee, hoof])
-      oval(brown, hoof, [0.152, 0.11, 0.119], side * 0.55)
-    }
   }
+  // Each segment hangs along local -Y, with its pivot at the proximal end.
+  // Round overlapping joints keep the contour continuous through flexion.
+  legs.forEach(({ z, lengths }, i) => {
+    const [upper, lower, cannon] = lengths
+    joint = 5 + 3 * i
+    oval(fur, [0, -0.13, z], [i % 2 ? 0.218 : 0.177, 0.313, 0.171])
+    tube(fur, 0.118, [
+      [0, -0.16, z],
+      [0, -upper, z],
+    ])
+    oval(fur, [0, -upper, z], [0.12, 0.12, 0.12])
+    joint++
+    tube(fur, 0.094, [
+      [0, 0, z],
+      [0, -lower, z],
+    ])
+    oval(fur, [0, -lower, z], [0.098, 0.105, 0.098])
+    joint++
+    tube(
+      fur,
+      0.072,
+      [
+        [0, 0, z],
+        [0, -cannon, z],
+      ],
+      1.3,
+    )
+    oval(brown, [-0.022, -cannon, z], [0.099, 0.127, 0.09], -0.25, 1.6)
+  })
   const ride = new Float32Array(count * 3),
     paint = new Float32Array(count * 3),
     surface = new Float32Array(count * 4)
