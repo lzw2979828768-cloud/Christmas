@@ -1,6 +1,7 @@
+import { sleigh } from './sleigh'
 import * as T from 'three'
 
-export function makeTree(uniforms) {
+export async function makeTree(uniforms) {
   const { sin, cos, random: r, sqrt, PI } = Math,
     tau = 2 * PI
   const pos = [],
@@ -141,7 +142,12 @@ export function makeTree(uniforms) {
     lamp(d * cos(a), 3.95 - 7.76 * f, d * sin(a), i % 2 ? blue : ice, 2 + r() ** 3 * 7)
   }
   const geo = new T.BufferGeometry()
-  for (const [name, arr] of Object.entries({ position: pos, tint, data }))
+  for (const [name, arr] of Object.entries({
+    position: pos,
+    tint,
+    data,
+    ...(await sleigh(pos.length / 3)),
+  }))
     geo.setAttribute(name, new T.Float32BufferAttribute(arr, 3))
   return new T.Points(
     geo,
@@ -151,37 +157,65 @@ export function makeTree(uniforms) {
       depthWrite: false,
       blending: T.AdditiveBlending,
       vertexShader: `
-      attribute vec3 tint,data;
+      attribute vec3 tint,data,ride,paint;
       varying vec3 color;
       varying float kind;
-      uniform float time,age,ratio,wish,yaw;
+      uniform float time,age,ratio,wish,yaw,flight,exposure;
       void main(){
         float seed=data.y, a=seed*6.283185, f=(5.-position.y)*.1;
-        float t=smoothstep(0.,1.,(age-1.03-2.1*f-.42*seed)/1.6);
-        float p=a*19.+t*5.+f*8.;
-        float d=(.35+3.*f)*(.25+fract(seed*47.));
-        vec3 start=vec3(cos(p)*d,4.-f*7.+sin(a*5.)*1.8,sin(p)*d);
+        // A single rising comet leaves a widening tail. The tail unfolds into
+        // a travelling front, landing at the tips of successively lower boughs.
+        float noise=fract(seed*7843.31);
+        float lag=seed*seed;
+        float fly=clamp((age-1.15*lag)/2.75,0.,1.);
+        float spin=fly*10.5-.6;
+        float radius=(.12+1.98*sin(fly*3.14159))*(1.-fly*.42);
+        float p=noise*6.283185+time*1.85;
+        vec3 trail=vec3(radius*sin(spin),mix(-4.48,4.48,fly),radius*cos(spin));
+        trail+=vec3(cos(p),sin(a*27.),sin(p))*(.038+lag*.87)*fract(seed*239.);
         vec3 endPos=position;
         if(data.z>2.5)endPos.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*endPos.xz;
-        float fly=clamp(age*.7-seed*.51,0.,1.);
-        float spin=fly*10.;
-        vec3 trail=vec3(1.7*sin(spin),fly*7.6-3.7,cos(spin))+(start-vec3(0.,4.-f*7.,0.))*.21;
-        vec3 q=mix(mix(trail,start,smoothstep(.9,2.6,age)),endPos,t);
+        float arrival=2.65+f*3.43+seed*.63+length(position.xz)*.15;
+        float t=smoothstep(arrival,arrival+1.26,age);
+        float front=clamp((age-2.8-seed*.56)/3.7,0.,1.);
+        float angle=front*19.+a+noise*2.5;
+        float d=(.14+front*3.12)*(.67+noise*.5);
+        vec3 plume=vec3(cos(angle)*d,4.48-front*8.53+.43*sin(a*8.)+.32*(noise-.5),sin(angle)*d);
+        vec3 q=mix(mix(trail,plume,smoothstep(2.55,3.82,age)),endPos,t);
         q.y+=sin(time*1.4+position.x*2.)*.012;
         float spread=sin(wish*3.14159);
-        vec3 heart=vec3(16.*pow(abs(sin(a)),3.)*sign(sin(a)),
-          13.*cos(a)-5.*cos(2.*a)-2.*cos(3.*a)-cos(4.*a)+2.,0.)*.204;
-        heart*=.96+.07*fract(seed*15321.);
-        q=mix(q,heart,wish)+spread*vec3(cos(p),sin(a*51.),sin(p))*2.;
+        vec3 target=ride;
+        float gallop=time*4.3+ride.x*.42;
+        target.y+=.09*sin(gallop)+.16*ride.x*(-1.);
+        target.x+=flight;
+        target.y-=.15*flight;
+        // Loose sparks trail the polished runners as the sleigh glides past.
+        float wake=fract(time*.66+ride.z*15.38);
+        bool spark=seed<.016;
+        if(spark)target=vec3(3.34+3.9*wake+flight,-2.48-.51*wake+.39*(noise-.5)+.13*sin(7.*wake+time),0.);
+        if(ride.x<-.67 && !spark && ride.y<-.33)target.x+=.17*sin(time*6.+ride.x*2.)*smoothstep(.33,1.35,-ride.y);
+        q=mix(q,target,wish)+spread*vec3(cos(p),sin(a*51.),sin(p))*1.8;
         vec4 view=modelViewMatrix*vec4(q,1.);
         gl_Position=projectionMatrix*view;
         kind=data.z;
         float flash=pow(.5+.5*sin(time*(1.9+seed*2.)+seed*1803.),8.);
         gl_PointSize=max(1.,data.x*ratio*16./(-view.z)*(1.+.42*flash));
-        color=mix(tint,vec3(.09,.023,.034),wish)*(.72+.82*flash)*(.13+.87*t);
+        color=tint*(.72+.82*flash)*(.13+.87*t);
         if(kind>0.)color*=1.4;
-        float comet=(1.-smoothstep(.88,1.8,age))*(1.-seed);
-        color+=comet*vec3(.1,.17,.28);
+        color=mix(color,paint*exposure*(.74+.47*flash),wish);
+        gl_PointSize=mix(gl_PointSize,ratio*(1.4+.52*noise),wish);
+        if(spark){
+          color=mix(color,vec3(1.,.68,.24)*(1.-wake)*(.16+.58*flash),wish);
+          gl_PointSize=mix(gl_PointSize,ratio*(1.+3.2*flash),wish);
+        }
+        float head=1.-smoothstep(.0,.75,seed);
+        float light=(.045+.056*head)*smoothstep(0.,.6,age);
+        vec3 dustColor=mix(vec3(.52,.74,1.),vec3(1.,.79,.46),step(.89,noise));
+        color=mix(dustColor*light*(.5+flash),color,smoothstep(.04,.96,t));
+        if(t<1.){
+          gl_PointSize*=mix(.58+.34*noise,1.,t);
+          color*=mix(step(seed,.54+.15*smoothstep(3.,6.,age))+.075,1.,t);
+        }
       }`,
       fragmentShader: `
       varying vec3 color;
