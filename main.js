@@ -1,3 +1,5 @@
+import { createAlbum } from './album'
+import { ornaments } from './ornaments'
 import { legs, updateGait } from './gait'
 import './style.css'
 import * as T from 'three'
@@ -118,18 +120,56 @@ const clamp = T.MathUtils.clamp
 function magnify(factor) {
   targetZoom = clamp(targetZoom * factor, 0.54, 2.4)
 }
+const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
+const photos = ornaments({ scene, tree, camera, uniforms, reduced })
+const album = createAlbum({
+  reduced,
+  locate: photos.locate,
+  async apply(items, added) {
+    await photos.apply(items, added)
+    if (added) {
+      yaw = tilt = 0
+      zoom = targetZoom = 1
+      age = Math.max(age, 12)
+      wishStart = -20
+      canvas.style.cursor = ''
+    }
+  },
+  select(i) {
+    clearHover()
+    yaw = photos.face(i)
+    zoom = targetZoom = 1
+    wishStart = -20
+    age = Math.max(age, 12)
+    photos.replay()
+    tilt = 0
+  },
+})
+function clearHover() {
+  photos.hover(-1)
+  canvas.style.cursor = ''
+}
+canvas.onpointerleave = clearHover
 canvas.onwheel = (e) => {
   e.preventDefault()
   magnify(Math.exp(-e.deltaY * 0.001))
 }
 canvas.onpointerdown = (e) => {
+  clearHover()
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId, e)
   tap = pointers.size === 1 ? e : null
 }
 canvas.onpointermove = (e) => {
   const prev = pointers.get(e.pointerId)
-  if (!prev) return
+  if (!prev) {
+    if (!pointers.size && e.pointerType === 'mouse') {
+      const idx = photos.hit(e.clientX, e.clientY)
+      photos.hover(idx)
+      canvas.style.cursor = idx >= 0 ? 'pointer' : ''
+    }
+    return
+  }
   pointers.set(e.pointerId, e)
   if (tap && Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 6) tap = null
   if (pointers.size === 2) {
@@ -151,7 +191,18 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = canvas.onpointercancel = (e) => {
   pointers.delete(e.pointerId)
   lastPinch = 0
-  if (tap && e.type === 'pointerup' && elapsed - wishStart > 11.6 && age > 3.3) {
+  if (tap && e.type === 'pointerup' && age > 3.3) {
+    const idx = photos.hit(e.clientX, e.clientY)
+    if (idx >= 0) {
+      tap = null
+      clearHover()
+      album.show(idx)
+      return
+    }
+    if (elapsed - wishStart <= 11.6) {
+      tap = null
+      return
+    }
     const star = tree.localToWorld(new T.Vector3(0, 4.48, 0)).project(camera)
     if (
       Math.hypot(
@@ -168,19 +219,20 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
   tap = null
 }
 $('#replay').onclick = () => {
+  photos.replay()
+  clearHover()
   age = 0
   wishStart = -20
   rideHold = 0
   yaw = tilt = 0
   targetZoom = 1
 }
-const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
 if (reduced) age = 12
 const smooth = T.MathUtils.smoothstep
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 const tip = new T.Vector3()
 function frame(now) {
-  const delta = Math.min(0.25, (now - last) * 0.001)
+  const delta = album.paused ? 0 : Math.min(0.25, (now - last) * 0.001)
   last = now
   elapsed += delta
   age += delta
@@ -190,7 +242,7 @@ function frame(now) {
   }
   const w = elapsed - wishStart
   const wish = smooth(w, 0, 1.45) - smooth(w, 10, 11.6)
-  if (!pointers.size && !reduced && wish === 0) yaw += delta * 0.055
+  if (!pointers.size && !photos.hovering && !reduced && wish === 0) yaw += delta * photos.speed(yaw)
   zoom += (targetZoom - zoom) * (1 - Math.exp(-delta * 9))
   tree.scale.setScalar(scale * zoom * (1 + (mobile ? -0.26 : 0.04) * wish))
   const viewAngle = rideYaw + (reduced ? 0.08 : 0.1 + 0.34 * Math.sin((w - 1.5) * 0.68))
@@ -215,6 +267,7 @@ function frame(now) {
   tree.localToWorld(tip.set(0, 4.48, 0)).project(camera)
   drawGreeting(tip, (1 - smooth(zoom, 1, 1.21)) * (1 - smooth(wish, 0, 0.25)))
   $('section div').style.opacity = age > 10.1 ? 1 : 0
+  photos.update(w, album.selected)
   renderer.render(scene, camera)
   requestAnimationFrame(frame)
 }

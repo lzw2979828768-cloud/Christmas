@@ -1,0 +1,28 @@
+<dialog id="album" aria-labelledby="album-title">
+  <button class="dismiss" aria-label="取消编辑">×</button>
+  <h2 id="album-title">我的圣诞回忆</h2>
+  <div class="album-hint">最多 10 张 · JPG、PNG、WebP · 仅在本机处理</div>
+  <input id="picker" type="file" multiple accept="image/jpeg,image/png,image/webp" hidden />
+  <div id="prints"></div>
+  <div class="details"><button id="add">＋ 添加照片</button><span id="total"></span></div>
+  <div id="message" role="status"></div>
+  <div class="actions">
+    <button id="save-file">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg>导出专属网页
+    </button>
+    <button id="hang">挂到圣诞树上</button>
+  </div>
+</dialog>
+<dialog id="viewer" aria-label="照片浏览">
+  <button class="dismiss" aria-label="关闭照片">×</button>
+  <div id="picture">
+    <img alt="" />
+    <div class="glints"></div>
+  </div>
+  <div class="paging">
+    <button aria-label="上一张">‹</button>
+    <output></output>
+    <button aria-label="下一张">›</button>
+  </div>
+</dialog>
+<div id="notice" role="status"></div>

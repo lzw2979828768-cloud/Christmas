@@ -23,6 +23,7 @@ export async function makeTree(uniforms) {
     point(x, y, z, c, s, 1, 1)
     point(x, y, z, c, s * 5, 0.14, 2)
   }
+  const tips = []
   // Each bough has a bent spine with two fans of smaller, tapered sprays.
   for (let level = 0; level < 16; level++) {
     const f = level / 15,
@@ -34,6 +35,14 @@ export async function makeTree(uniforms) {
       const bend = jitter() * 0.3
       const u = cos(a),
         v = sin(a)
+      tips.push({
+        level,
+        point: new T.Vector3(
+          u * len + v * bend * Math.sin(3),
+          base - 0.33 * len + 0.19,
+          v * len - u * bend * Math.sin(3),
+        ),
+      })
       function branch(t, side, dy, scatter, c, s, l) {
         const d = t * len,
           offset = side + bend * sin(t * 3)
@@ -150,7 +159,7 @@ export async function makeTree(uniforms) {
     ...(await sleigh(pos.length / 3)),
   }))
     geo.setAttribute(name, new T.Float32BufferAttribute(arr, name === 'surface' ? 4 : 3))
-  return new T.Points(
+  const tree = new T.Points(
     geo,
     new T.ShaderMaterial({
       uniforms,
@@ -264,4 +273,6 @@ export async function makeTree(uniforms) {
       }`,
     }),
   )
+  tree.userData.tips = tips
+  return tree
 }

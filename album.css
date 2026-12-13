@@ -1,0 +1,332 @@
+#album,
+#viewer {
+  color: #fff3d7;
+  padding: 0;
+  box-sizing: border-box;
+}
+dialog::backdrop {
+  background: #010617b8;
+  backdrop-filter: blur(8px);
+}
+dialog button {
+  justify-content: center;
+  text-shadow: none;
+}
+dialog button:disabled {
+  opacity: 0.55;
+  cursor: default;
+  filter: none;
+}
+.dismiss {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  width: 40px;
+  height: 40px;
+  color: #ffebc1;
+  font: 26px Arial;
+  z-index: 3;
+}
+#album {
+  width: min(630px, 94vw);
+  max-height: 90dvh;
+  padding: 32px;
+  border: 1px solid #bba16a78;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at top, #183450, #0a142b 70%);
+  box-shadow: 0 24px 110px #0009;
+  scrollbar-width: thin;
+}
+#album h2 {
+  margin: 0 0 10px;
+  text-align: center;
+  letter-spacing: 0.17em;
+  font:
+    500 23px/1.5 'Microsoft Yahei',
+    sans-serif;
+}
+#album h2:before,
+#album h2:after {
+  content: '✧';
+  font-size: 15px;
+  margin: 0 12px;
+  color: #efc675;
+}
+.album-hint,
+#message {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b9c9da;
+  text-align: center;
+}
+#prints {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px 10px;
+  margin: 24px 0 10px;
+}
+#prints:empty {
+  display: none;
+}
+#album .empty {
+  width: 100%;
+  min-height: 226px;
+  grid-column: 1/-1;
+  border: 1px dashed #e9ce9466;
+  border-radius: 12px;
+  flex-direction: column;
+  gap: 12px;
+  color: #ffe3a5;
+  background: #12274380;
+  font-size: 16px;
+}
+.empty svg {
+  width: 104px;
+  stroke-width: 1.4;
+}
+.empty small {
+  font-size: 12px;
+  color: #b7c8dd;
+}
+.print {
+  position: relative;
+  min-width: 0;
+}
+.print .replace {
+  padding: 4px 4px 10px;
+  background: #fff8e7;
+  box-shadow: 0 3px 10px #0005;
+  width: 100%;
+  border-radius: 2px;
+}
+.print img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.print .remove {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #1b2b41;
+  border: 1px solid #ffffff60;
+  color: white;
+  font-size: 18px;
+}
+.order,
+.details,
+.actions,
+.paging {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.order {
+  font: 12px monospace;
+  color: #bccee4;
+}
+.order button {
+  width: 32px;
+  padding: 4px;
+  font: 18px Arial;
+}
+.details {
+  font-size: 13px;
+  color: #bfcddd;
+}
+#message {
+  min-height: 22px;
+  color: #ffc99b;
+  margin: 6px auto;
+}
+.actions {
+  border-top: 1px solid #bdc8df26;
+  margin-top: 12px;
+  padding-top: 20px;
+  gap: 14px;
+}
+#hang {
+  padding: 12px 22px;
+  background: linear-gradient(115deg, #ffebbb, #e9c585);
+  color: #192234;
+  border-radius: 30px;
+  font-weight: 600;
+}
+#viewer {
+  background: transparent;
+  border: none;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  touch-action: none;
+}
+#viewer[open] {
+  display: grid;
+  place-items: center;
+}
+#viewer::backdrop {
+  background: #010411cd;
+  backdrop-filter: blur(10px);
+}
+#picture {
+  position: relative;
+  box-sizing: border-box;
+  background: #fff8e8;
+  border-radius: 3px;
+  padding: clamp(6px, 1vw, 14px);
+  padding-bottom: clamp(14px, 2.5vw, 35px);
+  box-shadow:
+    0 20px 80px #0009,
+    0 0 42px #ffce7824;
+  transform-origin: center;
+}
+#picture img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.glints i,
+.trail {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff9da;
+  box-shadow:
+    0 0 5px #ffbf55,
+    0 0 12px #ffb439;
+  pointer-events: none;
+}
+.glints i {
+  height: 3px;
+  width: 3px;
+  animation: glimmer 2s infinite alternate;
+}
+@keyframes glimmer {
+  from {
+    transform: scale(0.2);
+    opacity: 0.2;
+  }
+  to {
+    transform: scale(1.4);
+    opacity: 1;
+  }
+}
+.trail {
+  height: 4px;
+  width: 4px;
+}
+.paging {
+  position: absolute;
+  bottom: 3vh;
+  gap: 20px;
+  font: 15px monospace;
+}
+.paging button {
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font: 30px Arial;
+  border: 1px solid #ffde9c6b;
+}
+#notice {
+  position: fixed;
+  bottom: 11vh;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 82vw;
+  background: #0b1832ef;
+  color: #ffedc9;
+  padding: 12px 18px;
+  border-radius: 10px;
+  pointer-events: none;
+}
+#notice:empty,
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 560px) {
+  #album {
+    padding: 26px 17px 18px;
+  }
+  #album h2 {
+    font-size: 18px;
+  }
+  #prints {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 11px;
+  }
+  .actions button,
+  #hang {
+    font-size: 12px;
+    padding: 11px 10px;
+    letter-spacing: 0;
+  }
+  nav {
+    left: 3vw;
+    right: 3vw;
+    justify-content: space-around;
+    gap: 0;
+  }
+  nav button {
+    gap: 4px;
+    font-size: 11px;
+  }
+  nav svg {
+    width: 16px;
+  }
+  .dismiss {
+    right: 6px;
+    top: 5px;
+  }
+  .album-hint {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glints i {
+    animation: none;
+  }
+}
+#photo-tip {
+  display: inline-flex;
+  pointer-events: auto;
+  padding: 6px 10px;
+  margin-left: 10px;
+  font-size: inherit;
+  color: #ffe2a9;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 490px) {
+  footer:has(#photo-tip:not([hidden])) {
+    letter-spacing: 0;
+    bottom: 1.75%;
+  }
+  #photo-tip {
+    padding: 7px 2px;
+    margin-left: 4px;
+  }
+}
+@media (max-width: 340px) {
+  #photo-tip {
+    display: flex;
+    margin: 0 auto;
+  }
+}
+@media (max-height: 480px) {
+  .paging {
+    bottom: 1vh;
+  }
+  .paging button {
+    height: 34px;
+    width: 34px;
+  }
+  #picture {
+    max-height: 68vh;
+  }
+}

@@ -211,10 +211,10 @@ p {
   }
 }
 @media (pointer: coarse) {
-  footer span {
+  footer span:first-child {
     font-size: 0;
   }
-  footer span:after {
+  footer span:first-child:after {
     content: '双指';
     font-size: 11px;
   }

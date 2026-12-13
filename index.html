@@ -6,6 +6,7 @@
     <title>Noël · 极光圣诞夜</title>
   </head>
   <body>
+    <div hidden id="memories"></div>
     <canvas id="sky"></canvas><canvas id="aurora"></canvas
     ><canvas id="scene" aria-label="可转动的粒子圣诞树"></canvas>
     <aside>
@@ -24,11 +25,23 @@
           <ellipse cx="17" cy="16" rx="3" ry="2.5" /></svg
         ><span>开启音乐</span>
       </button>
+      <button id="memories-open">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="15.5" cy="8" r="1.6" />
+          <path d="m3 16 6-6 6 7 3-3 3 3" />
+        </svg>
+        <span>添加回忆</span>
+      </button>
       <button id="replay">
         <svg viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 1 7M4 4v6h6" /></svg>重播动画
       </button>
     </nav>
-    <footer>拖动旋转　·　<span>滚轮</span>缩放　·　点击星星许愿</footer>
+    <footer>
+      拖动旋转　·　<span>滚轮</span>缩放　·　点击星星许愿<button id="photo-tip" hidden>
+        浏览照片
+      </button>
+    </footer>
     <p hidden>请使用启用硬件加速且支持 WebGL 2 的浏览器打开。</p>
     <script type="module" src="./main.js"></script>
   </body>
