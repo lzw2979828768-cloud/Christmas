@@ -1,10 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
-export default {
-  build: { target: 'esnext' },
+export default ({ mode }) => ({
+  base: './',
+  build: {
+    target: 'esnext',
+    // Inlined JS resolves relative audio URLs from the HTML directory.
+    assetsDir: '',
+    cssCodeSplit: false,
+    assetsInlineLimit: (file) => mode === 'offline' || !file.endsWith('.mp3'),
+    chunkSizeWarningLimit: mode === 'offline' ? 18000 : 1000,
+  },
   plugins: [
-    viteSingleFile(),
+    viteSingleFile({ useRecommendedBuildConfig: false }),
     {
       name: 'include-licenses',
       transformIndexHtml(html) {
@@ -15,4 +23,4 @@ export default {
       },
     },
   ],
-}
+})

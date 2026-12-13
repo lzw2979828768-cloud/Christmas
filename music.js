@@ -1,13 +1,13 @@
-// Inline the recording for both hosted and offline builds.
+// Let Vite choose a separate URL for web builds and a data URL offline.
 const tracks = import.meta.glob('./Merry Christmas Mr. Lawrence.mp3', {
   eager: true,
-  query: '?inline',
+  query: '?url',
   import: 'default',
 })
 const button = document.querySelector('#music')
 const recording = Object.values(tracks)[0]
 const audio = new Audio()
-audio.preload = 'auto'
+audio.preload = 'metadata'
 audio.loop = true
 audio.volume = 0.52
 button.title = 'Merry Christmas Mr. Lawrence · 坂本龙一'
@@ -32,6 +32,7 @@ function unlock(event) {
 }
 async function play() {
   listen(false)
+  if (audio.error) audio.load()
   try {
     await audio.play()
   } catch (error) {

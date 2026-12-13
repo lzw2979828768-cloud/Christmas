@@ -4,11 +4,11 @@
 
 ## 打开
 
-使用 Node.js 22.12+，在项目目录运行 `npm ci`，再运行 `npm run build`。直接双击生成的 `dist/index.html` 即可离线播放，也可以单独分享这个文件。浏览器需支持 WebGL 2。开发预览使用 `npm run dev`。
+使用 Node.js 22.12+，在项目目录运行 `npm ci`，再运行 `npm run build`。Cloudflare Pages 发布整个 `dist` 目录。需要单文件离线版时运行 `npm run build:offline`，双击或分享 `offline/index.html`。浏览器需支持 WebGL 2。开发预览使用 `npm run dev`。
 
 - 拖动旋转，滚轮或双指缩放。点击树顶星星，粒子会聚成驯鹿拉着的奶蛙雪橇，滑过夜空后再返回。雪橇也能用鼠标或触屏拖动旋转，拖动期间会延长展示时间。
 - 打开时默认播放音乐。若浏览器限制有声自动播放，首次点击页面或按键时会重试。手动暂停后只有音乐按钮可以恢复播放。
-- 项目根目录包含原版音频 `Merry Christmas Mr. Lawrence.mp3`。本地和 Cloudflare 构建都会将它嵌入 HTML。缺少文件时右上角可选择本地音乐。重播也会重置视角。
+- 项目根目录包含原版音频 `Merry Christmas Mr. Lawrence.mp3`。网页版单独加载带内容哈希的 MP3，离线版将它嵌入 HTML。缺少文件时右上角可选择本地音乐。重播也会重置视角。
 - 竖屏隐藏左侧代码。系统开启减少动态效果时跳过开场并关闭自动旋转。
 
 ## 圣诞回忆树
