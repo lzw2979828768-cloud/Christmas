@@ -40,21 +40,37 @@ export async function passenger({ part, oval, tube }) {
     return { x: (right + left) * 0.5, radius: (right - left) * 0.5 }
   }
   const sections = rows.map((_, j) => section(j))
+  // The first opaque scanline still has width. Close it with a rounded
+  // crown, matching the profile radius and its slope at the join.
+  const join = 9
+  const step = 0.0083
+  const rim = sections[join]
+  const rimSlope = (sections[join + 1].radius - sections[join - 1].radius) / (2 * step)
+  const height = (join + 2) * step
+  // Squared radius is quadratic in distance down from the pole.
+  const linear = 2 * rim.radius * (rim.radius / height - rimSlope)
+  const quadratic = (rim.radius ** 2 - linear * height) / height ** 2
   const skin = new T.Color().setRGB(1, 0.784, 0.265)
   const cream = new T.Color().setRGB(1, 0.867, 0.595)
   // One closed ring per height. All albedo and normals are continuous at
   // the front (-X) and back (+X); no mirrored image boundary is involved.
   part(37, 0xffc041, (u, i) => {
-    const j = Math.floor(u * rows.length)
-    const { x, radius } = sections[j]
-    const y = rows[0].y - u * rows.length * 0.0083
+    const row = u * (rows.length + 2) - 2
+    const j = Math.max(join, Math.floor(row))
+    const y = rows[0].y - row * step
     const a = i * 2.39996323,
       c = Math.cos(a),
       s = Math.sin(a)
-    const point = new T.Vector3(x + radius * c, y, 0.77 * radius * s)
     const prev = sections[Math.max(j - 1, 0)],
       next = sections[Math.min(j + 1, sections.length - 1)]
-    const slope = ((next.x - prev.x) * c + next.radius - prev.radius) / 0.0166
+    let { x, radius } = sections[j]
+    let slope = ((next.x - prev.x) * c + next.radius - prev.radius) / (2 * step)
+    if (row < join) {
+      const depth = (row + 2) * step
+      radius = Math.sqrt(depth * (linear + quadratic * depth))
+      slope = (linear + 2 * quadratic * depth) / (2 * Math.max(radius, 1e-6))
+    }
+    const point = new T.Vector3(x + radius * c, y, 0.77 * radius * s)
     const normal = new T.Vector3(c, slope, s / 0.77).normalize()
     const patch = (y - 0.02) ** 2 / 0.87 + (1 + c) * 1.04
     const color = skin.clone().lerp(cream, 1 - smooth(patch, 0.87, 1.04))
