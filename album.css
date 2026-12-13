@@ -133,6 +133,31 @@ dialog button:disabled {
   padding: 4px;
   font: 18px Arial;
 }
+.soundtrack {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #ffffff09;
+  font-size: 13px;
+  color: #ffe2a6;
+}
+#song {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #dbe5f5;
+}
+.soundtrack button {
+  padding: 7px 0;
+}
+.soundtrack [hidden] {
+  display: none;
+}
 .details {
   font-size: 13px;
   color: #bfcddd;

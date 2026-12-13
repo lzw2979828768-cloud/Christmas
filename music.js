@@ -10,7 +10,8 @@ const audio = new Audio()
 audio.preload = 'metadata'
 audio.loop = true
 audio.volume = 0.52
-button.title = 'Merry Christmas Mr. Lawrence · 坂本龙一'
+const title = 'Merry Christmas Mr. Lawrence'
+let original, current
 
 function status(text, playing = false) {
   button.setAttribute('aria-pressed', String(playing))
@@ -47,23 +48,71 @@ audio.onplay = () => status('暂停音乐', true)
 audio.onpause = () => status('开启音乐')
 audio.onerror = () => status('音频加载失败')
 button.onclick = () => {
-  if (!audio.src) {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'audio/*'
-    input.onchange = () => {
-      if (!input.files.length) return
-      audio.src = URL.createObjectURL(input.files[0])
-      play()
-    }
-    input.click()
-  } else if (audio.paused) play()
+
+  if (audio.paused) play()
   else {
     listen(false)
     audio.pause()
   }
 }
-if (recording) {
-  audio.src = recording
+
+function switchTrack(track, name) {
+  current = track
+  button.title = name
+  if (!track.src) return status('请选择音乐')
+  audio.src = track.src
   play()
-} else status('选择音乐')
+}
+
+export function initMusic(embedded) {
+  original = embedded || { src: recording, custom: false }
+  switchTrack(original, original.custom ? '专属配乐' : title)
+}
+
+// Probe a private local URL before replacing the playing track or saving a copy.
+async function encodeMusic(blob) {
+  if (!blob.size) throw Error()
+  const probe = new Audio()
+  const url = URL.createObjectURL(blob)
+  try {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(reject, 15000)
+      probe.oncanplay = () => { clearTimeout(timeout); resolve() }
+      probe.onerror = () => { clearTimeout(timeout); reject() }
+      probe.preload = 'auto'
+      probe.src = url
+    })
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.onerror = reject
+      reader.readAsDataURL(blob)
+    })
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export async function chooseMusic(file) {
+  const track = file ? { src: await encodeMusic(file), custom: true } : original
+  const name = file?.name || (track.custom ? '专属配乐' : title)
+  switchTrack(track, name)
+  return name
+}
+
+export async function exportMusic() {
+  try {
+    if (current.src.startsWith('data:')) {
+      // The standalone build already carries its original recording in the script.
+      return current.src === recording ? undefined : current
+    }
+    const response = await fetch(current.src, { cache: 'no-store', signal: AbortSignal.timeout(90000) })
+    if (response.status !== 200) throw Error()
+    const blob = await response.blob()
+    const size = Number(response.headers.get('content-length'))
+    if (size && !response.headers.has('content-encoding') && size !== blob.size) throw Error()
+    return { src: await encodeMusic(blob), custom: false }
+  } catch {
+    throw Error('未能完整读取配乐。请检查网络后重试，或选择本地 MP3 再导出。')
+  }
+}

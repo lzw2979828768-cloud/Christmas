@@ -6,7 +6,6 @@ import './style.css'
 import * as T from 'three'
 import { paintSky } from './sky'
 import { makeTree } from './tree'
-import './music'
 import { greeting } from './greeting'
 
 const $ = (s) => document.querySelector(s)

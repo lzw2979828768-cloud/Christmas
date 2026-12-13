@@ -1,4 +1,5 @@
 import './album.css'
+import { initMusic, exportMusic, chooseMusic } from './music'
 import markup from './album.html?raw'
 
 // Save only the original app shell. Never serialize the editor, its draft,
@@ -7,6 +8,7 @@ const embedded = document.querySelector('#memories')
 const payload = embedded.textContent.trim() ? JSON.parse(embedded.textContent) : null
 embedded.textContent = ''
 const shell = document.body.innerHTML
+initMusic(payload?.music)
 const key = location.pathname + ':' + (payload?.id || 'local')
 const $ = (sel) => document.querySelector(sel)
 const limit = 10
@@ -51,10 +53,11 @@ async function photo(file) {
   }
 }
 
-function download(items) {
+async function download(items) {
   const script = document.querySelector('head script[type=module]:not([src])')
   if (!script) throw Error('请在打包后的 dist/index.html 中导出')
-  const data = JSON.stringify({ id: crypto.randomUUID(), items }).replaceAll('<', '\\u003c')
+  const music = await exportMusic()
+  const data = JSON.stringify({ id: crypto.randomUUID(), items, music }).replaceAll('<', '\\u003c')
   const html = shell.replace(
     '<div hidden="" id="memories"></div>',
     () => '<div hidden="" id="memories">' + data + '</div>',
@@ -167,7 +170,7 @@ export function createAlbum({ apply, locate, select, reduced }) {
     hang.disabled = !draft.length && !items.length
     save.disabled = !draft.length
     $('#message').textContent = draft.length
-      ? '点照片替换，用左右箭头排序。导出会包含当前照片和内置音乐。'
+      ? '点照片替换，用左右箭头排序。导出会包含当前照片和所选音乐。'
       : ''
   }
   function lock(on) {
@@ -220,12 +223,43 @@ export function createAlbum({ apply, locate, select, reduced }) {
     if (busy) e.preventDefault()
   }
   editor.querySelector('.dismiss').onclick = () => editor.close()
-  save.onclick = () => {
+  const songFile = $('#song-file')
+  function showSong(name, changed) {
+    $('#song').textContent = '♫ ' + name
+    $('#song').title = name
+    $('#reset-song').hidden = !changed
+  }
+  showSong(payload?.music?.custom ? '专属配乐' : 'Merry Christmas Mr. Lawrence', false)
+  $('#change-song').onclick = () => songFile.click()
+  $('#reset-song').onclick = () => changeSong(null)
+  songFile.onchange = () => {
+    const file = songFile.files[0]
+    songFile.value = ''
+    if (file) changeSong(file)
+  }
+  async function changeSong(file) {
+    lock(true)
+    $('#message').textContent = '正在检查音乐…'
     try {
-      download(draft)
+      const name = await chooseMusic(file)
+      showSong(name, !!file)
+      $('#message').textContent = '配乐已切换，本次打开有效。导出网页可永久保留。'
+    } catch {
+      $('#message').textContent = '无法读取这首音乐，请选择可播放的 MP3。'
+    } finally {
+      lock(false)
+    }
+  }
+  save.onclick = async () => {
+    lock(true)
+    $('#message').textContent = '正在读取并嵌入配乐，请稍候…'
+    try {
+      await download(draft)
       $('#message').textContent = '已生成独立网页。要同步更新当前树，请点击「挂到圣诞树上」。'
     } catch (error) {
       $('#message').textContent = error.message
+    } finally {
+      lock(false)
     }
   }
   hang.onclick = async () => {
