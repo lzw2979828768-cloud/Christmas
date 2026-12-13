@@ -330,3 +330,21 @@ dialog button:disabled {
     max-height: 68vh;
   }
 }
+
+#viewer.returning #picture img {
+  object-fit: cover;
+}
+#viewer.returning .paging,
+#viewer.returning .dismiss,
+#viewer.returning .glints {
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+#viewer.returning::backdrop {
+  background: transparent;
+  backdrop-filter: blur(0);
+  transition:
+    background 0.72s ease,
+    backdrop-filter 0.72s ease;
+}

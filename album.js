@@ -274,7 +274,7 @@ export function createAlbum({ apply, locate, select, reduced }) {
     prev.hidden = next.hidden = items.length === 1
     fit()
   }
-  function fly(back) {
+  function fly() {
     const target = locate(index)
     const dx = target.x - innerWidth / 2,
       dy = target.y - innerHeight / 2
@@ -290,7 +290,6 @@ export function createAlbum({ apply, locate, select, reduced }) {
     const options = {
       duration: reduced ? 1 : 650,
       easing: 'cubic-bezier(.4,0,.15,1)',
-      direction: back ? 'reverse' : 'normal',
     }
     const width = picture.offsetWidth,
       height = picture.offsetHeight
@@ -335,8 +334,51 @@ export function createAlbum({ apply, locate, select, reduced }) {
   function close() {
     if (closing) return
     closing = true
-    fly(true).onfinish = () => {
+    // Keep the viewer at its current transform if the user closes it mid-flight.
+    const initial = getComputedStyle(picture).transform
+    const start = initial === 'none' ? new DOMMatrix() : new DOMMatrix(initial)
+    for (const animation of picture.getAnimations()) animation.cancel()
+    const target = locate(index)
+    const dx = target.x - innerWidth / 2,
+      dy = target.y - innerHeight / 2
+    const width = picture.offsetWidth,
+      height = picture.offsetHeight
+    const endWidth = Math.min(width, (height * 320) / 358)
+    const endHeight = (endWidth * 358) / 320
+    const frame = target.horizontal
+    const side = target.vertical
+    const pad = parseFloat(getComputedStyle(picture).paddingLeft)
+    const foot = parseFloat(getComputedStyle(picture).paddingBottom)
+    const frames = []
+    // Follow a shallow arc. Crop back to the square preview while easing
+    // both local axes into the projected orientation, including tilt.
+    for (let k = 0; k <= 36; k++) {
+      const t = k / 36
+      const s = t * t * (3 - 2 * t),
+        arc = Math.sin(Math.PI * s)
+      const mix = (a, b) => a + (b - a) * s
+      const x = mix(start.e, dx),
+        y = mix(start.f, dy) - arc * Math.min(40, Math.hypot(dx, dy) * 0.18)
+      const a = mix(start.a, frame.x / endWidth),
+        b = mix(start.b, frame.y / endWidth)
+      const c = mix(start.c, side.x / endHeight),
+        d = mix(start.d, side.y / endHeight)
+      frames.push({
+        transform: 'matrix(' + [a, b, c, d, x, y].join(',') + ')',
+        width: mix(width, endWidth) + 'px',
+        height: mix(height, endHeight) + 'px',
+        padding: mix(pad, (endWidth * 12) / 320) + 'px',
+        paddingBottom: mix(foot, (endWidth * 50) / 320) + 'px',
+        opacity: 1,
+      })
+    }
+    viewer.classList.add('returning')
+    const duration = reduced ? 1 : 820
+    const flight = picture.animate(frames, { duration, fill: 'forwards' })
+    flight.onfinish = () => {
       viewer.close()
+      flight.cancel()
+      viewer.classList.remove('returning')
       image.removeAttribute('src')
       closing = false
     }
@@ -380,7 +422,7 @@ export function createAlbum({ apply, locate, select, reduced }) {
       index = i
       viewer.showModal()
       display()
-      fly(false)
+      fly()
     },
   }
   $('#photo-tip').onclick = () => {

@@ -1,3 +1,4 @@
+import { showSource } from './source'
 import { createAlbum } from './album'
 import { ornaments } from './ornaments'
 import { legs, updateGait } from './gait'
@@ -10,33 +11,6 @@ import { greeting } from './greeting'
 
 const $ = (s) => document.querySelector(s)
 const canvas = $('#scene')
-const lines = [
-  '// Christmas Eve',
-  'const tree = new Pine();',
-  '',
-  'const wind = dust.drift();',
-  'await wind.rise();',
-  'silver.grow(tree);',
-  'gold.weave(garland);',
-  '',
-  'blue.light(bulbs);',
-  'ruby.hang(ornaments);',
-  'copper.grow(trunk);',
-  'tree.tip = star();',
-  'sky.wake(aurora);',
-  'dust.write(greeting);',
-]
-$('pre').innerHTML = lines
-  .map(
-    (line) =>
-      '<div>' +
-      line
-        .replace(/(const|new|await|\/\/.*)/g, '<em>$1</em>')
-        .replace(/(Pine|silver|gold|ruby|blue|copper)/g, '<b>$1</b>') +
-      '</div>',
-  )
-  .join('')
-const rows = document.querySelectorAll('pre div')
 if (!canvas.getContext('webgl2', { alpha: true, antialias: false })) $('p').hidden = false
 const renderer = new T.WebGLRenderer({ canvas, alpha: true })
 const scene = new T.Scene(),
@@ -111,7 +85,7 @@ let tap,
   lastPinch = 0,
   elapsed = 0,
   age = 0,
-  wishStart = -20,
+  wishStart = null,
   rideYaw = 0,
   rideTilt = 0,
   rideHold = 0,
@@ -121,6 +95,7 @@ function magnify(factor) {
   targetZoom = clamp(targetZoom * factor, 0.54, 2.4)
 }
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
+showSource(reduced)
 const photos = ornaments({ scene, tree, camera, uniforms, reduced })
 const album = createAlbum({
   reduced,
@@ -131,7 +106,7 @@ const album = createAlbum({
       yaw = tilt = 0
       zoom = targetZoom = 1
       age = Math.max(age, 12)
-      wishStart = -20
+      wishStart = null
       canvas.style.cursor = ''
     }
   },
@@ -139,12 +114,15 @@ const album = createAlbum({
     clearHover()
     yaw = photos.face(i)
     zoom = targetZoom = 1
-    wishStart = -20
+    wishStart = null
     age = Math.max(age, 12)
     photos.replay()
     tilt = 0
   },
 })
+function rideTime() {
+  return wishStart === null ? photos.rideEnd + 2 : elapsed - wishStart
+}
 function clearHover() {
   photos.hover(-1)
   canvas.style.cursor = ''
@@ -178,7 +156,7 @@ canvas.onpointermove = (e) => {
     if (lastPinch && dist) magnify(dist / lastPinch)
     lastPinch = dist
   } else {
-    if (elapsed - wishStart < 11.6) {
+    if (rideTime() < photos.rideEnd + 1.6) {
       rideYaw += (e.clientX - prev.clientX) * 0.011
       rideTilt = clamp(rideTilt + (e.clientY - prev.clientY) * 0.007, -0.88, 0.88)
       rideHold = 3
@@ -199,7 +177,7 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
       album.show(idx)
       return
     }
-    if (elapsed - wishStart <= 11.6) {
+    if (rideTime() <= photos.rideEnd + 1.6) {
       tap = null
       return
     }
@@ -222,7 +200,7 @@ $('#replay').onclick = () => {
   photos.replay()
   clearHover()
   age = 0
-  wishStart = -20
+  wishStart = null
   rideHold = 0
   yaw = tilt = 0
   targetZoom = 1
@@ -236,12 +214,12 @@ function frame(now) {
   last = now
   elapsed += delta
   age += delta
-  if (elapsed - wishStart > 1.45 && elapsed - wishStart < 10 && (rideHold > 0 || pointers.size)) {
+  if (rideTime() > 1.45 && rideTime() < photos.rideEnd && (rideHold > 0 || pointers.size)) {
     wishStart += delta
     rideHold = Math.max(0, rideHold - delta)
   }
-  const w = elapsed - wishStart
-  const wish = smooth(w, 0, 1.45) - smooth(w, 10, 11.6)
+  const w = rideTime()
+  const wish = smooth(w, 0, 1.45) - smooth(w, photos.rideEnd, photos.rideEnd + 1.6)
   if (!pointers.size && !photos.hovering && !reduced && wish === 0) yaw += delta * photos.speed(yaw)
   zoom += (targetZoom - zoom) * (1 - Math.exp(-delta * 9))
   tree.scale.setScalar(scale * zoom * (1 + (mobile ? -0.26 : 0.04) * wish))
@@ -256,12 +234,11 @@ function frame(now) {
   tree.material.blending = solid ? T.NormalBlending : T.AdditiveBlending
   if (wish > 0) updateGait(elapsed, uniforms.bones.value)
   uniforms.rideZoom.value = Math.max(1, zoom)
-  uniforms.flight.value = (0.5 - smooth(w, 1, 10)) * (mobile ? 0.64 : 2.45)
+  uniforms.flight.value = (0.5 - smooth(w, 1, photos.rideEnd)) * (mobile ? 0.64 : 2.45)
   uniforms.yaw.value = tree.rotation.y
   uniforms.age.value = age
   uniforms.time.value = elapsed
   uniforms.wish.value = wish
-  rows.forEach((row, i) => (row.style.opacity = age > i * 0.48 ? 1 : 0))
   $('section').style.opacity = zoom > 1.21 || wish > 0.22 ? 0 : 1
   $('aside').style.opacity = zoom > 1.21 || wish > 0.22 ? 0 : 0.36
   tree.localToWorld(tip.set(0, 4.48, 0)).project(camera)

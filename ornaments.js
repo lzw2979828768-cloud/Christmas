@@ -3,6 +3,10 @@ import * as T from 'three'
 const smooth = T.MathUtils.smoothstep
 
 const samples = 1350
+const frameAspect = 358 / 320
+const dissolve = 1.25
+const stepTime = 3.8
+const rideStart = 1.45
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 const angleOf = (p) => Math.atan2(p.x, p.z)
 
@@ -166,13 +170,22 @@ async function makeCard(item, anchor, i, uniforms) {
 
 export function ornaments({ scene, tree, camera, uniforms, reduced }) {
   let cards = [],
-    start = 0,
+    start = -Infinity,
     over = -1
   const ray = new T.Raycaster(),
     cursor = new T.Vector2()
   const top = new T.Vector3(),
     world = new T.Vector3(),
-    projected = new T.Vector3()
+    projected = new T.Vector3(),
+    offset = new T.Vector3(),
+    normal = new T.Vector3(),
+    radial = new T.Quaternion(),
+    up = new T.Vector3(0, 1, 0),
+    axis = new T.Vector3(0, 0, 1),
+    swing = new T.Quaternion()
+  function rideEnd() {
+    return Math.max(10, rideStart + cards.length * stepTime + dissolve)
+  }
   async function apply(items, added) {
     const used = new Set()
     const next = await Promise.all(
@@ -195,18 +208,33 @@ export function ornaments({ scene, tree, camera, uniforms, reduced }) {
     cards = next
     over = -1
     for (const { board, dust } of cards) scene.add(board, dust)
-    start = added ? uniforms.time.value : 0
+    start = added ? uniforms.time.value : -Infinity
   }
   function locate(i) {
     const { board } = cards[i]
-    projected.copy(board.position).project(camera)
+    // Project both axes; the foreshortened frame is the viewer's landing target.
+    function project(x, y) {
+      projected
+        .set(x, y, 0)
+        .applyQuaternion(board.quaternion)
+        .multiplyScalar(board.scale.x)
+        .add(board.position)
+        .project(camera)
+      return new T.Vector2(
+        ((1 + projected.x) * innerWidth) / 2,
+        ((1 - projected.y) * innerHeight) / 2,
+      )
+    }
+    const center = project(0, 0)
+    const horizontal = project(0.5, 0).sub(project(-0.5, 0))
+    const vertical = project(0, -frameAspect / 2).sub(project(0, frameAspect / 2))
     return {
-      x: ((1 + projected.x) * innerWidth) / 2,
-      y: ((1 - projected.y) * innerHeight) / 2,
-      angle: -board.rotation.z,
-      width:
-        (board.scale.x * camera.projectionMatrix.elements[0] * innerWidth) /
-        (2 * (16 - board.position.z)),
+      x: center.x,
+      y: center.y,
+      angle: Math.atan2(horizontal.y, horizontal.x),
+      width: horizontal.length(),
+      horizontal,
+      vertical,
     }
   }
   function hit(x, y) {
@@ -227,42 +255,64 @@ export function ornaments({ scene, tree, camera, uniforms, reduced }) {
     top.set(0, 4.48, 0).applyMatrix4(tree.matrixWorld)
     for (const card of cards) {
       const { board, dust, params, anchor, i } = card
-      const angle = angleOf(anchor.point) + tree.rotation.y
-      const front = smooth(Math.cos(angle), -0.09, 0.35)
       const stagger = i * 0.18
       const arrival = reduced
         ? 1
         : Math.min((age - 6.5 - stagger) / 2.35, (time - start - stagger) / 2.35)
       let progress = Math.max(0, Math.min(1, arrival, 1 - wish * 1.25))
-      let opacity = front,
+      let opacity = 1,
         roll = (i % 2 ? 1 : -1) * 0.075 + 0.038 * Math.sin(time * 1.3 + i * 7)
       card.hover += (Number(i === over) - card.hover) * 0.15
       const size = (0.77 + 0.015 * anchor.level) * (1 + card.hover * 0.14)
       const scale = size * tree.scale.x
-      world.copy(anchor.point).applyMatrix4(tree.matrixWorld)
-      world.x += Math.sin(roll) * 0.85 * scale
-      world.y -= Math.cos(roll) * 0.85 * scale
-      // When the tree turns into a sleigh, let each print pass through its wake.
+      let paper
       if (wish > 0.8) {
-        const interval = 8.4 / cards.length
-        const t = (w - 1.45) / interval - i
-        opacity = smooth(t, -0.14, 0.12) * (1 - smooth(t, 0.83, 1.12))
-        progress = smooth(t, -0.15, 0.09) * (1 - smooth(t, 0.87, 1.14))
+        // Each print gets a full reading interval plus a shared crossfade.
+        const interval = (rideEnd() - rideStart - dissolve) / cards.length
+        const local = w - rideStart - i * interval
+        const t = Math.max(0, Math.min(1, local / (interval + dissolve)))
+        const enter = smooth(local, 0, dissolve)
+        const leave = smooth(local, interval, interval + dissolve)
+        opacity = enter * (1 - leave)
+        progress = Math.min(
+          1,
+          Math.max(0, local / dissolve),
+          Math.max(0, (interval + dissolve - local) / dissolve),
+        )
+        paper = opacity
         world
-          .set((t - 0.5) * -2.8, -3.25, 0.75)
+          .set((0.5 - t) * 1.9, -3.18 + 0.08 * Math.sin(t * Math.PI), 0.75)
           .multiplyScalar(tree.scale.x)
           .add(tree.position)
-        roll = (t - 0.5) * 0.28
-        params.source.value.set(3.4 * tree.scale.x, -2 * tree.scale.x + tree.position.y, 0)
-      } else params.source.value.copy(top)
-      const f = wish > 0.8 ? 1.24 * tree.scale.x : scale
+        board.rotation.set(0, 0, (t - 0.5) * 0.16)
+        board.scale.setScalar(1.27 * tree.scale.x)
+        params.source.value.set(
+          (leave > 0 ? -2.8 : 3.4) * tree.scale.x,
+          -2.35 * tree.scale.x + tree.position.y,
+          0,
+        )
+      } else {
+        // The hanger is pinned to the branch tip in the tree's local frame.
+        // Rotate the paper and the string around the same pivot as the tree.
+        radial.setFromAxisAngle(up, angleOf(anchor.point))
+        board.quaternion
+          .copy(tree.quaternion)
+          .multiply(radial)
+          .multiply(swing.setFromAxisAngle(axis, roll))
+        offset.set(0, -(frameAspect / 2 + 0.29) * scale, 0).applyQuaternion(board.quaternion)
+        world.copy(anchor.point).applyMatrix4(tree.matrixWorld).add(offset)
+        normal.copy(axis).applyQuaternion(board.quaternion)
+        const facing = normal.dot(offset.copy(camera.position).sub(world).normalize())
+        opacity = smooth(facing, 0.015, 0.24)
+        paper = opacity * smooth(progress, 0.69, 1)
+        board.scale.setScalar(scale)
+        params.source.value.copy(top)
+      }
       board.position.copy(world)
-      board.scale.setScalar(f)
-      board.rotation.z = roll
       dust.position.copy(world)
       dust.scale.copy(board.scale)
-      dust.rotation.copy(board.rotation)
-      card.opacity = opacity * smooth(progress, 0.69, 1)
+      dust.quaternion.copy(board.quaternion)
+      card.opacity = paper
       board.visible = card.opacity > 0.002 && selected !== i
       board.material.opacity = card.opacity
       params.progress.value = progress
@@ -275,6 +325,9 @@ export function ornaments({ scene, tree, camera, uniforms, reduced }) {
   }
   return {
     apply,
+    get rideEnd() {
+      return rideEnd()
+    },
     locate,
     hit,
     update,
@@ -291,7 +344,7 @@ export function ornaments({ scene, tree, camera, uniforms, reduced }) {
       return over !== -1
     },
     replay: () => {
-      start = 0
+      start = -Infinity
       over = -1
     },
   }
