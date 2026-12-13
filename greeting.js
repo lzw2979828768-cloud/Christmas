@@ -1,3 +1,4 @@
+import * as T from 'three'
 // Sample once at a fixed resolution so thin strokes survive on small screens.
 async function sample(title) {
   const font = '240px "Great Vibes"'
@@ -33,66 +34,91 @@ async function sample(title) {
   return { dots, aspect: w / 240 }
 }
 
-export function greeting() {
-  const layer = document.createElement('canvas')
-  layer.style.pointerEvents = 'none'
-  layer.setAttribute('aria-hidden', 'true')
+// Project a single batch directly into screen space, independent of tree rotation.
+export function greeting(scene, uniforms) {
   const title = document.querySelector('h1')
-  const ctx = layer.getContext('2d')
-  document.querySelector('section').before(layer)
-  let cloud, box
-  function resize() {
-    const dpr = Math.min(2, devicePixelRatio)
-    layer.width = innerWidth * dpr
-    layer.height = innerHeight * dpr
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.globalCompositeOperation = 'lighter'
-    const rect = title.getBoundingClientRect()
-    box = {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-      width: Math.min(rect.width, parseFloat(getComputedStyle(title).fontSize) * cloud.aspect),
-    }
+  const params = {
+    time: uniforms.time,
+    age: uniforms.age,
+    origin: { value: new T.Vector2() },
+    screenSize: { value: new T.Vector2() },
+    box: { value: new T.Vector3() },
+    fade: { value: 1 },
+    pixel: { value: 1 },
   }
+  let points
   sample(title.textContent)
-    .then((result) => {
-      cloud = result
-      resize()
-      addEventListener('resize', resize)
-      title.style.opacity = '0'
+    .then(({ dots, aspect }) => {
+      const geo = new T.BufferGeometry()
+      const positions = [],
+        styles = []
+      for (const dot of dots) {
+        positions.push(dot.u - 0.5, dot.v, dot.delay)
+        styles.push(dot.phase, dot.size, +dot.sparkle)
+      }
+      geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+      geo.setAttribute('styleData', new T.Float32BufferAttribute(styles, 3))
+      points = new T.Points(
+        geo,
+        new T.ShaderMaterial({
+          uniforms: params,
+          depthTest: false,
+          depthWrite: false,
+          transparent: true,
+          blending: T.AdditiveBlending,
+          vertexShader: `
+        attribute vec3 styleData;
+        uniform float time,age,fade,pixel;
+        uniform vec2 origin,screenSize;
+        uniform vec3 box;
+        varying vec3 light;
+        varying float sparkle;
+        void main(){
+          float t=clamp((age-6.35-position.z)/1.25,0.,1.);
+          float a=styleData.x;
+          vec2 end=box.xy+position.xy*box.z;
+          vec2 pos=mix(end,origin,(1.-t)*(1.-t));
+          pos+=sin(t*3.14159)*vec2(26.*sin(a+6.*t),32.*cos(a+6.*t)-48.);
+          gl_Position=vec4((2.*pos/screenSize-1.)*vec2(1.,-1.),0.,1.);
+          float pulse=pow(.5+.5*cos(time*2.4+a),10.);
+          float unit=pixel*clamp(box.z/397.,.75,1.8);
+          sparkle=styleData.z*pulse;
+          gl_PointSize=max(1.,unit*styleData.y*(1.85+.9*pulse)+sparkle*unit*14.);
+          light=mix(vec3(1.,.72,.37),vec3(1.,.95,.8),step(4.,a))*fade*min(1.,4.*t)*(.48+.35*t+.22*pulse);
+        }`,
+          fragmentShader: `
+        varying vec3 light;
+        varying float sparkle;
+        void main(){
+          vec2 q=abs(gl_PointCoord*2.-1.);
+          float d=dot(q,q);
+          float glow=exp(-d*(3.+sparkle*27.));
+          glow+=sparkle*exp(-min(q.x,q.y)*20.)*max(0.,1.-d);
+          gl_FragColor=vec4(light,glow);
+        }`,
+        }),
+      )
+      points.frustumCulled = false
+      points.renderOrder = 2
+      scene.add(points)
+      function layout() {
+        const rect = title.getBoundingClientRect()
+        params.screenSize.value.set(innerWidth, innerHeight)
+        params.pixel.value = document.querySelector('#scene').width / innerWidth
+        params.box.value.set(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+          Math.min(rect.width, parseFloat(getComputedStyle(title).fontSize) * aspect),
+        )
+      }
+      layout()
+      addEventListener('resize', layout)
     })
     .catch(() => (title.style.opacity = 1))
-  return (time, age, fade, origin) => {
-    if (!cloud) return
-    ctx.clearRect(0, 0, innerWidth, innerHeight)
-    if (age < 6.35 || fade <= 0) return
-    const { x, y, width } = box
-    const unit = Math.min(1.8, Math.max(0.75, width / 397))
-    for (const dot of cloud.dots) {
-      const t = Math.min(1, (age - 6.35 - dot.delay) / 1.25)
-      if (t <= 0) break
-      const a = dot.phase
-      const drift = (1 - t) * (1 - t)
-      const s = 1 - drift
-      const arc = Math.sin(Math.PI * t)
-      const px = origin.x * drift + (x + (dot.u - 0.5) * width) * s + arc * Math.sin(a + 6 * t) * 26
-      const py = origin.y * drift + (y + dot.v * width) * s + arc * (Math.cos(a + 6 * t) * 32 - 48)
-      const pulse = (0.5 + 0.5 * Math.cos(time * 2.4 + a)) ** 10
-      const radius = dot.size * unit * (1 + 0.45 * pulse)
-      ctx.globalAlpha = fade * Math.min(1, t * 4) * (0.42 + 0.35 * t + 0.22 * pulse)
-      ctx.fillStyle = a > 4 ? '#fff5ce' : '#ffc87b'
-      ctx.beginPath()
-      ctx.arc(px, py, radius * 0.59, 0, Math.PI * 2)
-      ctx.fill()
-      if ((dot.sparkle && pulse > 0.18) || (t < 1 && a < 0.35)) {
-        const l = unit * (3 + 6 * pulse)
-        ctx.globalAlpha *= 0.64
-        ctx.shadowColor = '#ffbe58'
-        ctx.shadowBlur = 6
-        ctx.fillRect(px - l, py - 0.42, 2 * l, 0.84)
-        ctx.fillRect(px - 0.42, py - l, 0.84, 2 * l)
-        ctx.shadowBlur = 0
-      }
-    }
+  return (tip, fade) => {
+    if (!points) return
+    points.visible = uniforms.age.value >= 6.35 && fade > 0
+    params.fade.value = fade
+    params.origin.value.set(((1 + tip.x) * innerWidth) / 2, ((1 - tip.y) * innerHeight) / 2)
   }
 }

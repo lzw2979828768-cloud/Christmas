@@ -1,111 +1,214 @@
-import frogUrl from './frog.webp'
+import { passenger } from './passenger'
+import * as T from 'three'
 
-// Paint a sampling mask only. The visible sleigh consists of individual tree particles.
+// Sample 3D surfaces in model space. Each point keeps its outward normal
+// for view-dependent lighting, and a joint ID for the galloping legs.
 export async function sleigh(count) {
-  const frog = new Image()
-  frog.src = frogUrl
-  await frog.decode()
-  const mask = document.createElement('canvas')
-  mask.width = 1000
-  mask.height = 580
-  const c = mask.getContext('2d', { willReadFrequently: true })
-  c.lineCap = c.lineJoin = 'round'
-  const gold = '#ffb842',
-    bright = '#fff0af',
-    red = '#e61238',
-    fur = '#ba5928',
-    cream = '#ffda91'
-  function shape(d, fill, stroke = gold, width = 4) {
-    const path = new Path2D(d)
-    if (fill) {
-      c.fillStyle = fill
-      c.fill(path)
+  const { sin, cos, PI, random: r, sqrt } = Math
+  const parts = []
+  const V = (...args) => new T.Vector3(...args)
+  const gold = 0xffb834,
+    cream = 0xffe7a1,
+    red = 0xd70c31,
+    fur = 0xba5423,
+    brown = 0x512415
+  const yellow = 0xffb826,
+    black = 0x130e14
+  let joint = 0
+  function part(area, color, sample) {
+    parts.push({ area, color: new T.Color(color).convertLinearToSRGB(), sample, joint })
+  }
+  function oval(color, center, radii, angle = 0, weight = 1) {
+    const [a, b, c] = radii,
+      axis = V(0, 0, 1),
+      o = V(...center)
+    part((weight * 4 * PI * (a * b + b * c + c * a)) / 3, color, (u, i) => {
+      // Golden-angle spacing keeps the surface covered as it turns.
+      const t = 2.39996323 * i,
+        y = u * 2 - 1,
+        h = sqrt(1 - y * y),
+        x = h * cos(t),
+        z = h * sin(t)
+      const p = V(a * x, b * y, c * z)
+        .applyAxisAngle(axis, angle)
+        .add(o)
+      const n = V(x / a, y / b, z / c)
+        .applyAxisAngle(axis, angle)
+        .normalize()
+      return [p, n]
+    })
+  }
+  function tube(color, width, coords, weight = 1) {
+    const path = new T.CatmullRomCurve3(coords.map((v) => V(...v)))
+    const frames = path.computeFrenetFrames(80, false)
+    part(2 * PI * width * path.getLength() * weight, color, (u, k) => {
+      const i = Math.floor(u * 80),
+        a = 2.39996323 * k
+      const n = frames.normals[i]
+        .clone()
+        .multiplyScalar(cos(a))
+        .addScaledVector(frames.binormals[i], sin(a))
+      return [path.getPointAt(u).addScaledVector(n, width), n]
+    })
+  }
+  joint = 4
+  part(46, yellow, await passenger())
+  joint = 0
+
+  // Two curved side panels, seat, back, twin runners, crossbars and piping.
+  oval(0x8b1022, [1.86, -1.14, 0], [1.79, 0.34, 1.05])
+  oval(red, [3.28, -0.69, 0], [0.32, 0.85, 1.04], -0.28)
+  function edge(t, top, s) {
+    const x = 0.06 + 3.56 * t
+    return [
+      x,
+      top ? -0.34 - 0.43 * sin(t * PI) + 0.65 * t ** 5 : -0.57 - 0.96 * sin(t * PI) ** 0.42,
+      0.99 * s,
+    ]
+  }
+  for (const s of [-1, 1]) {
+    part(4.5, red, (t, i) => {
+      return [
+        V(...edge(t, false, s)).lerp(V(...edge(t, true, s)), (i * 0.61803399) % 1),
+        V(0, 0, s),
+      ]
+    })
+    for (const top of [true, false])
+      tube(
+        gold,
+        0.054,
+        Array.from({ length: 25 }, (_, i) => edge(i / 24, top, s)),
+        1.4,
+      )
+    tube(
+      cream,
+      0.042,
+      [
+        [0.25, -0.65, s],
+        [1.3, -1.02, s],
+        [2.4, -1, s],
+        [3.42, -0.34, s],
+      ],
+      1.7,
+    )
+    for (const x of [1.08, 1.65, 2.22, 2.79]) {
+      oval(gold, [x, -1.22, s], [0.061, 0.14, 0.058], 0, 2)
+      oval(gold, [x, -1.22, s], [0.128, 0.052, 0.058], 0, 2)
     }
-    if (stroke) {
-      c.strokeStyle = stroke
-      c.lineWidth = width
-      c.stroke(path)
+    for (const x of [0.86, 2.94])
+      tube(gold, 0.062, [
+        [x, -1.33, s * 0.83],
+        [x + 0.16, -1.97, s * 0.83],
+      ])
+    tube(
+      cream,
+      0.058,
+      [
+        [0.1, -1.58, 0.83 * s],
+        [-0.04, -1.42, 0.83 * s],
+        [-0.25, -1.57, 0.83 * s],
+        [0.02, -1.92, 0.83 * s],
+        [0.7, -2, 0.83 * s],
+        [3.77, -2, 0.83 * s],
+        [4.05, -1.86, 0.83 * s],
+      ],
+      1.6,
+    )
+    tube(
+      gold,
+      0.024,
+      [
+        [1.03, -0.14, 0.71 * s],
+        [-0.35, -0.38, 0.63 * s],
+        [-1.68, -0.18, 0.48 * s],
+        [-2.72, 0.46, 0.33 * s],
+      ],
+      2,
+    )
+  }
+  for (const x of [1.02, 3.1])
+    tube(gold, 0.052, [
+      [x, -1.97, -0.83],
+      [x, -1.97, 0.83],
+    ])
+
+  // Reindeer with a chest, raised muzzle, branching antlers and four legs.
+  oval(fur, [-2.11, 0.02, 0], [1.02, 0.49, 0.43])
+  oval(fur, [-2.74, 0.52, 0], [0.37, 0.8, 0.346], 0.46)
+  oval(cream, [-2.96, 0.44, 0], [0.211, 0.54, 0.26], 0.46)
+  oval(red, [-2.84, 0.67, 0], [0.431, 0.095, 0.397], 0.46, 1.6)
+  oval(gold, [-3.23, 0.41, 0], [0.109, 0.13, 0.116])
+  oval(fur, [-3.07, 1.19, 0], [0.515, 0.49, 0.46], 0.16)
+  oval(cream, [-3.53, 1.066, 0], [0.396, 0.235, 0.31])
+  oval(0xff1036, [-3.86, 1.144, 0], [0.185, 0.17, 0.195], 0, 2)
+  oval(0xffffff, [-3.96, 1.229, 0.084], [0.044, 0.041, 0.043])
+  oval(cream, [-1.138, 0.32, 0], [0.31, 0.132, 0.14], 0.69)
+  for (const s of [-1, 1]) {
+    oval(fur, [-2.68, 1.485, 0.38 * s], [0.28, 0.102, 0.128], 0.37)
+    oval(cream, [-3.25, 1.276, 0.412 * s], [0.139, 0.164, 0.092])
+    oval(black, [-3.284, 1.276, 0.462 * s], [0.104, 0.133, 0.073], 0, 2)
+    oval(0xffffff, [-3.327, 1.333, 0.505 * s], [0.036, 0.036, 0.036], 0, 3)
+    const antler = (points) =>
+      tube(
+        cream,
+        0.039,
+        points.map(([x, y, z]) => [x, y, s * z]),
+        2.4,
+      )
+    antler([
+      [-3.04, 1.52, 0.22],
+      [-2.98, 1.82, 0.36],
+      [-2.76, 2.14, 0.61],
+      [-2.76, 2.42, 0.74],
+    ])
+    antler([
+      [-2.99, 1.821, 0.36],
+      [-3.21, 2, 0.52],
+      [-3.31, 2.32, 0.62],
+    ])
+    antler([
+      [-2.816, 2.057, 0.56],
+      [-2.51, 2.23, 0.73],
+      [-2.41, 2.42, 0.77],
+    ])
+    for (const front of [true, false]) {
+      joint = front ? s : 2 * s
+      const x = front ? -2.59 : -1.54,
+        z = 0.25 * s,
+        side = front ? -1 : 1
+      const knee = [x + side * 0.42, -0.59, z],
+        hoof = [x + side * (0.74 + 0.22 * s), -0.96 + 0.23 * s, z]
+      oval(fur, [x, -0.133, z], [0.24, 0.35, 0.207], side * 0.38)
+      tube(fur, 0.107, [[x, -0.16, z], knee, hoof])
+      oval(brown, hoof, [0.152, 0.11, 0.119], side * 0.55)
     }
   }
-  function dot(x, y, r, color) {
-    c.fillStyle = color
-    c.beginPath()
-    c.arc(x, y, r, 0, Math.PI * 2)
-    c.fill()
-  }
-  // Runners, gilded trim and passenger
-  shape('M530 445L562 513M811 450L842 514M680 464V514', null, gold, 10)
-  shape('M491 469C486 427 426 457 467 498Q489 523 519 521H904Q949 522 963 496', null, bright, 10)
-  shape('M495 383Q596 344 825 274Q888 226 913 282L866 446H573Z', '#76122b')
-  c.drawImage(frog, 559, 42, 291, 384)
-  shape(
-    'M486 346C470 315 441 328 457 355C485 422 516 475 596 475L832 475Q876 470 888 405L916 302Q947 280 927 261Q892 236 874 290C843 387 640 429 486 346Z',
-    red,
-    gold,
-    9,
-  )
-  shape('M505 382Q725 478 885 338M564 451L847 451', null, bright, 5)
-  for (let x = 616; x <= 816; x += 50) {
-    const y = 429
-    shape(`M${x} ${y - 14}l5 10 10 4 -10 4 -5 10 -5 -10 -10 -4 10 -4Z`, bright, null)
-  }
-  // Two reins reach the collar. Near and far legs have separate depth groups.
-  shape('M228 245Q455 425 629 333 M221 253Q380 399 621 339', null, gold, 3)
-  shape(
-    'M199 285L151 356L85 384L60 408L91 405L170 376L239 321M298 330L348 415L401 452L391 425L375 398L351 319',
-    '#914022',
-  )
-  shape('M352 286Q389 280 399 249Q409 292 373 316', cream)
-  shape(
-    'M136 189Q163 202 169 269C170 329 207 359 269 342Q306 328 329 343Q397 356 367 293Q355 265 299 276Q230 294 201 202L185 164Z',
-    fur,
-  )
-  shape('M172 243Q187 305 241 329Q192 349 177 300Z', cream, cream)
-  shape(
-    'M213 304L127 324L120 402L134 414L149 344L239 331M324 309L307 367L391 395L426 413L414 390L345 357L367 320',
-    fur,
-    gold,
-    6,
-  )
-  shape('M122 398L134 415M411 391L427 413M61 408L78 391M391 430L401 451', null, bright, 10)
-  // Branching antlers, ears and a red nose
-  shape(
-    'M159 157Q122 123 113 67M124 108L92 86L81 57M113 73L131 43M177 153Q222 125 242 48M214 111L264 94L278 68M230 81L210 55L208 23M181 148L182 94',
-    null,
-    bright,
-    9,
-  )
-  shape('M175 152Q209 127 239 149Q222 181 184 177M124 145Q91 111 75 128Q76 154 112 165', fur)
-  shape('M164 134Q117 120 97 167L54 196Q49 233 96 235Q166 238 192 186Q211 153 164 134Z', fur)
-  shape('M59 202Q110 187 123 213Q103 244 70 228Z', cream, cream)
-  dot(135, 169, 14, bright)
-  dot(134, 170, 11, '#100911')
-  dot(130, 166, 4, 'white')
-  dot(53, 200, 18, red)
-  dot(48, 194, 5, '#ffeaea')
-  shape('M164 245Q194 244 216 213', null, red, 17)
-  for (let i = 0; i < 4; i++) dot(172 + i * 15, 247 - i * i * 3, 5, bright)
-  dot(171, 263, 10, gold)
-  const pixels = c.getImageData(0, 0, 1000, 580).data
-  const samples = []
-  for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] > 145) samples.push(i / 4)
   const ride = new Float32Array(count * 3),
-    paint = new Float32Array(count * 3)
-  // Shuffle a stratified sample to preserve silhouettes at modest point counts.
-  for (let i = 0; i < count; i++) {
-    const j = Math.floor(((i + Math.random()) * samples.length) / count)
-    const k = samples[j],
-      x = k % 1000,
-      y = Math.floor(k / 1000)
-    const index = Math.floor(Math.random() * (i + 1)) * 3
-    for (let n = 0; n < 3; n++) {
-      ride[i * 3 + n] = ride[index + n]
-      paint[i * 3 + n] = paint[index + n]
-      paint[index + n] = (pixels[k * 4 + n] / 255) ** 1.6
+    paint = new Float32Array(count * 3),
+    surface = new Float32Array(count * 4)
+  const total = parts.reduce((sum, p) => sum + p.area, 0)
+  let sum = 0,
+    index = 0
+  for (const item of parts) {
+    sum += item.area
+    const end = Math.round((sum / total) * count)
+    const start = index
+    while (index < end) {
+      const [p, n, albedo = item.color] = item.sample(
+        (index - start + 0.5) / (end - start),
+        index - start,
+      )
+      // Randomize correspondence with the tree to avoid stripes during morphing.
+      const j = Math.floor(r() * (index + 1))
+      ride.copyWithin(index * 3, j * 3, j * 3 + 3)
+      paint.copyWithin(index * 3, j * 3, j * 3 + 3)
+      surface.copyWithin(index * 4, j * 4, j * 4 + 4)
+      p.toArray(ride, j * 3)
+      albedo.toArray(paint, j * 3)
+      n.toArray(surface, j * 4)
+      surface[j * 4 + 3] = item.joint
+      index++
     }
-    ride[index] = (x - 500) * 0.009
-    ride[index + 1] = (290 - y) * 0.009
-    ride[index + 2] = Math.random() * 0.065
   }
-  return { ride, paint }
+  return { ride, paint, surface }
 }

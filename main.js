@@ -4,7 +4,6 @@ import { paintSky } from './sky'
 import { makeTree } from './tree'
 import './music'
 import { greeting } from './greeting'
-const drawGreeting = greeting()
 
 const $ = (s) => document.querySelector(s)
 const canvas = $('#scene')
@@ -42,7 +41,6 @@ const scene = new T.Scene(),
 camera.position.z = 16
 const uniforms = {
   flight: { value: 0 },
-  exposure: { value: 1 },
   yaw: { value: 0 },
   time: { value: 0 },
   age: { value: 0 },
@@ -50,6 +48,7 @@ const uniforms = {
   ratio: { value: 1 },
 }
 const tree = await makeTree(uniforms)
+const drawGreeting = greeting(scene, uniforms)
 scene.add(tree)
 const dust = new T.BufferGeometry()
 const flakes = Float32Array.from({ length: 3600 }, () => Math.random() * 2 - 1)
@@ -90,7 +89,7 @@ function resize() {
   const w = innerWidth,
     h = innerHeight
   mobile = w / h <= 1.2
-  const pixel = Math.min(2, devicePixelRatio)
+  const pixel = Math.min(2, devicePixelRatio, Math.max(1, Math.sqrt(2900000 / (w * h))))
   renderer.setPixelRatio(pixel)
   renderer.setSize(w, h, false)
   camera.aspect = w / h
@@ -98,7 +97,6 @@ function resize() {
   scale = mobile ? Math.min(0.73, (w / h) * 1.45) : Math.min(0.94, (w / h) * 0.59)
   tree.position.y = mobile ? 0.86 : -0.14
   uniforms.ratio.value = pixel * Math.max(0.68, Math.min(1.45, (h * scale) / 710))
-  uniforms.exposure.value = mobile ? 0.57 : 1
   paintSky($('#sky'), Math.round(w * pixel), Math.round(h * pixel))
 }
 resize()
@@ -108,7 +106,10 @@ let tap,
   lastPinch = 0,
   elapsed = 0,
   age = 0,
-  wishStart = -10,
+  wishStart = -20,
+  rideYaw = 0,
+  rideTilt = 0,
+  rideHold = 0,
   last = performance.now()
 const clamp = T.MathUtils.clamp
 function magnify(factor) {
@@ -134,7 +135,12 @@ canvas.onpointermove = (e) => {
     if (lastPinch && dist) magnify(dist / lastPinch)
     lastPinch = dist
   } else {
-    if (elapsed - wishStart < 7.6) return
+    if (elapsed - wishStart < 11.6) {
+      rideYaw += (e.clientX - prev.clientX) * 0.011
+      rideTilt = clamp(rideTilt + (e.clientY - prev.clientY) * 0.007, -0.88, 0.88)
+      rideHold = 3
+      return
+    }
     yaw += (e.clientX - prev.clientX) * 0.009
     tilt = clamp(tilt + (e.clientY - prev.clientY) * 0.005, -0.56, 0.56)
   }
@@ -142,7 +148,7 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = canvas.onpointercancel = (e) => {
   pointers.delete(e.pointerId)
   lastPinch = 0
-  if (tap && e.type === 'pointerup' && elapsed - wishStart > 7.6 && age > 3.3) {
+  if (tap && e.type === 'pointerup' && elapsed - wishStart > 11.6 && age > 3.3) {
     const star = tree.localToWorld(new T.Vector3(0, 4.48, 0)).project(camera)
     if (
       Math.hypot(
@@ -150,6 +156,7 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
         ((1 - star.y) * innerHeight) / 2 - e.clientY,
       ) < Math.max(34, innerHeight * 0.065 * zoom)
     ) {
+      rideYaw = rideTilt = rideHold = 0
       wishStart = elapsed
       targetZoom = 1
       age = Math.max(age, 12)
@@ -159,25 +166,40 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
 }
 $('#replay').onclick = () => {
   age = 0
-  wishStart = -10
+  wishStart = -20
+  rideHold = 0
   yaw = tilt = 0
   targetZoom = 1
 }
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
 if (reduced) age = 12
 const smooth = T.MathUtils.smoothstep
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+const tip = new T.Vector3()
 function frame(now) {
   const delta = Math.min(0.25, (now - last) * 0.001)
   last = now
   elapsed += delta
   age += delta
+  if (elapsed - wishStart > 1.45 && elapsed - wishStart < 10 && (rideHold > 0 || pointers.size)) {
+    wishStart += delta
+    rideHold = Math.max(0, rideHold - delta)
+  }
   const w = elapsed - wishStart
-  const wish = smooth(w, 0, 1.45) - smooth(w, 6, 7.6)
+  const wish = smooth(w, 0, 1.45) - smooth(w, 10, 11.6)
   if (!pointers.size && !reduced && wish === 0) yaw += delta * 0.055
   zoom += (targetZoom - zoom) * (1 - Math.exp(-delta * 9))
-  tree.scale.setScalar(scale * (zoom * (1 - wish) + (mobile ? 0.74 : 1.04) * wish))
-  tree.rotation.set(tilt * (1 - wish), Math.atan2(Math.sin(yaw), Math.cos(yaw)) * (1 - wish), 0)
-  uniforms.flight.value = (0.5 - smooth(w, 1, 6.4)) * (mobile ? 0.64 : 2.45)
+  tree.scale.setScalar(scale * zoom * (1 + (mobile ? -0.26 : 0.04) * wish))
+  const viewAngle = rideYaw + (reduced ? 0.08 : 0.1 + 0.34 * Math.sin((w - 1.5) * 0.68))
+  tree.rotation.set(
+    tilt * (1 - wish) + (rideTilt + 0.09) * wish,
+    yaw + wrap(viewAngle - yaw) * wish,
+    0,
+  )
+  const solid = wish > 0.75
+  tree.material.depthWrite = solid
+  tree.material.blending = solid ? T.NormalBlending : T.AdditiveBlending
+  uniforms.flight.value = (0.5 - smooth(w, 1, 10)) * (mobile ? 0.64 : 2.45)
   uniforms.yaw.value = tree.rotation.y
   uniforms.age.value = age
   uniforms.time.value = elapsed
@@ -185,11 +207,8 @@ function frame(now) {
   rows.forEach((row, i) => (row.style.opacity = age > i * 0.48 ? 1 : 0))
   $('section').style.opacity = zoom > 1.21 || wish > 0.22 ? 0 : 1
   $('aside').style.opacity = zoom > 1.21 || wish > 0.22 ? 0 : 0.36
-  const tip = tree.localToWorld(new T.Vector3(0, 4.48, 0)).project(camera)
-  drawGreeting(elapsed, age, (1 - smooth(zoom, 1, 1.21)) * (1 - smooth(wish, 0, 0.25)), {
-    x: ((1 + tip.x) * innerWidth) / 2,
-    y: ((1 - tip.y) * innerHeight) / 2,
-  })
+  tree.localToWorld(tip.set(0, 4.48, 0)).project(camera)
+  drawGreeting(tip, (1 - smooth(zoom, 1, 1.21)) * (1 - smooth(wish, 0, 0.25)))
   $('section div').style.opacity = age > 10.1 ? 1 : 0
   renderer.render(scene, camera)
   requestAnimationFrame(frame)
