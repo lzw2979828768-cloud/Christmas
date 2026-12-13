@@ -12,8 +12,7 @@ export async function sleigh(count) {
     red = 0xd70c31,
     fur = 0xba5423,
     brown = 0x512415
-  const yellow = 0xffb826,
-    black = 0x130e14
+  const black = 0x130e14
   let joint = 0
   function part(area, color, sample) {
     parts.push({ area, color: new T.Color(color).convertLinearToSRGB(), sample, joint })
@@ -52,7 +51,7 @@ export async function sleigh(count) {
     })
   }
   joint = 4
-  part(46, yellow, await passenger())
+  await passenger({ part, oval, tube })
   joint = 0
 
   // Two curved side panels, seat, back, twin runners, crossbars and piping.
@@ -118,7 +117,7 @@ export async function sleigh(count) {
       gold,
       0.024,
       [
-        [1.03, -0.14, 0.71 * s],
+        [0.72, -0.12, 0.5 * s],
         [-0.35, -0.38, 0.63 * s],
         [-1.68, -0.18, 0.48 * s],
         [-2.72, 0.46, 0.33 * s],

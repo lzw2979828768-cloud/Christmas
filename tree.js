@@ -161,7 +161,7 @@ export async function makeTree(uniforms) {
       attribute vec4 surface;
       varying vec3 color;
       varying float kind;
-      uniform float time,age,ratio,wish,yaw,flight;
+      uniform float time,age,ratio,wish,yaw,flight,rideZoom;
       void main(){
         float seed=data.y, a=seed*6.283185, f=(5.-position.y)*.1;
         vec3 endPos=position;
@@ -216,8 +216,8 @@ export async function makeTree(uniforms) {
           vec3 lit=paint*(.59+.47*diffuse+.24*flash)+vec3(.38,.24,.10)*rim;
           float grain=2.55+.57*noise;
           if(joint==4.){
-            lit=paint*(.91+.09*diffuse+.14*flash);
-            grain=2.06+.38*noise;
+            lit=paint*(.78+.24*diffuse+.12*flash+.065*max(normal.z,0.));
+            grain=2.4+.36*noise;
           }
           if(seed<.012 && joint!=4.){
             float wake=fract(time*.66+noise);
@@ -226,7 +226,7 @@ export async function makeTree(uniforms) {
             grain=1.+3.2*flash;
           }
           color=mix(color,lit,wish);
-          size=mix(size,grain,wish);
+          size=mix(size,grain*rideZoom,wish);
           q=mix(q,target,wish)+sin(wish*3.14159)*vec3(cos(p),sin(a*51.),sin(p))*1.8;
         }
         vec4 view=modelViewMatrix*vec4(q,1.);

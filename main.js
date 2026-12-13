@@ -40,6 +40,7 @@ const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(38, 1, 0.1, 80)
 camera.position.z = 16
 const uniforms = {
+  rideZoom: { value: 1 },
   flight: { value: 0 },
   yaw: { value: 0 },
   time: { value: 0 },
@@ -199,6 +200,7 @@ function frame(now) {
   const solid = wish > 0.75
   tree.material.depthWrite = solid
   tree.material.blending = solid ? T.NormalBlending : T.AdditiveBlending
+  uniforms.rideZoom.value = Math.max(1, zoom)
   uniforms.flight.value = (0.5 - smooth(w, 1, 10)) * (mobile ? 0.64 : 2.45)
   uniforms.yaw.value = tree.rotation.y
   uniforms.age.value = age
